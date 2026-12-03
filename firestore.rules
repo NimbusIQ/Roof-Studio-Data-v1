@@ -1,0 +1,109 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "email@nimbusroofing.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidString(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+             request.resource.data[field].size() >= minLen &&
+             request.resource.data[field].size() <= maxLen;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidResource(data) {
+      return hasRequiredFields(['name', 'emoji']) &&
+             hasOnlyAllowedFields(['name', 'emoji']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.emoji is string && data.emoji.size() > 0 && data.emoji.size() < 10;
+    }
+
+    function isValidJob(data) {
+      return hasRequiredFields(['id', 'name', 'status']) &&
+             hasOnlyAllowedFields(['id', 'name', 'status', 'emoji', 'outcome', 'difficulty']) &&
+             data.id is string &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             data.status in ['not_started', 'in_progress', 'completed', 'failed'] &&
+             (!('difficulty' in data) || data.difficulty in ['standard', 'complex', 'emergency']);
+    }
+
+    function isValidTimelineEntry(data) {
+      return hasRequiredFields(['id', 'timestamp']) &&
+             data.id is string &&
+             data.timestamp is timestamp;
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isOwner(userId) || isAdmin();
+    }
+
+    match /inventory/{resourceId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidResource(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /jobs/{jobId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidJob(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    // Public lead capture from the marketing site (unauthenticated visitors).
+    // Create-only with strict field validation; reads/updates/deletes are admin-only.
+    function isValidLead(data) {
+      return data.keys().hasAll(['source', 'name', 'phone', 'status', 'createdAt']) &&
+             data.keys().hasOnly(['source', 'name', 'phone', 'email', 'streetAddress', 'city', 'zipCode',
+                                  'preferredDate', 'preferredTime', 'issueType', 'notes', 'status', 'createdAt']) &&
+             data.source in ['inspection_booking_modal', 'hail_database_view', 'instant_estimator', 'voice_assistant'] &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+             data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 30 &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 254)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000)) &&
+             data.status == 'new' &&
+             data.createdAt == request.time;
+    }
+
+    match /leads/{leadId} {
+      allow create: if isValidLead(request.resource.data);
+      allow read, update, delete: if isAdmin();
+    }
+
+    match /timeline/{entryId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidTimelineEntry(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+  }
+}

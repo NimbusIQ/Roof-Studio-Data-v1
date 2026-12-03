@@ -1,0 +1,69 @@
+{
+  "entities": {
+    "Resource": {
+      "title": "Resource",
+      "description": "A roofing material or tool in the inventory.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Name of the resource." },
+        "emoji": { "type": "string", "description": "Emoji representing the resource." }
+      },
+      "required": ["name", "emoji"]
+    },
+    "Job": {
+      "title": "Job",
+      "description": "A roofing project or task.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique ID of the job." },
+        "name": { "type": "string", "description": "Name of the project." },
+        "status": {
+          "type": "string",
+          "enum": ["not_started", "in_progress", "completed", "failed"],
+          "description": "Current status of the project."
+        },
+        "emoji": { "type": "string", "description": "Emoji representing the project outcome." },
+        "outcome": { "type": "string", "description": "The final result of the project." },
+        "difficulty": {
+          "type": "string",
+          "enum": ["standard", "complex", "emergency"],
+          "description": "Project difficulty level."
+        }
+      },
+      "required": ["id", "name", "status"]
+    },
+    "TimelineEntry": {
+      "title": "TimelineEntry",
+      "description": "A log entry for an operation or message.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique ID of the entry." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the entry occurred." },
+        "text": { "type": "string", "description": "Message text." },
+        "action": { "type": "string", "description": "Action name if applicable." },
+        "resources": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Resources involved in the action."
+        },
+        "result": { "$ref": "Resource", "description": "Resulting resource if applicable." },
+        "imageUrl": { "type": "string", "description": "URL of a generated image." }
+      },
+      "required": ["id", "timestamp"]
+    }
+  },
+  "firestore": {
+    "/inventory/{resourceId}": {
+      "schema": "Resource",
+      "description": "Global inventory of resources."
+    },
+    "/jobs/{jobId}": {
+      "schema": "Job",
+      "description": "Active and completed roofing projects."
+    },
+    "/timeline/{entryId}": {
+      "schema": "TimelineEntry",
+      "description": "Operational log of all agent activities."
+    }
+  }
+}

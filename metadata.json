@@ -1,0 +1,11 @@
+{
+  "description": "Nimbus Roofing - Premier North Texas Roofing Contractor & Storm Intelligence Platform.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ],
+  "name": "NimbusRoofing Ops Center",
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
